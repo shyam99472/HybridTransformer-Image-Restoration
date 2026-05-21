@@ -1,0 +1,23 @@
+# Dataset
+lol_dataset/
+
+# Backend files to hide
+Backend/model.py
+Backend/nn_blocks.py
+
+# Python cache
+__pycache__/
+Backend/__pycache__/
+
+# Virtual environment
+venv/
+Backend/venv/
+
+# Images
+*.jpg
+*.png
+
+# Model weights
+*.pth
+*.pt
+*.h5

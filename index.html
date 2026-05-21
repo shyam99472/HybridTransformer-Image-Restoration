@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Image Restoration</title>
+    <link rel="stylesheet" href="style2.css">
+    <style>
+        .controls {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-bottom: 1.2rem;
+            background: #f9fafb;
+            border-radius: 0.75rem;
+            padding: 0.9rem 1.2rem;
+        }
+        .control-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 0.88rem;
+            color: #374151;
+        }
+        .control-row label { min-width: 140px; font-weight: 500; }
+        .control-row input[type=range] {
+            flex: 1;
+            accent-color: #6b46c1;
+        }
+        .control-row .val {
+            font-weight: 700;
+            color: #6b46c1;
+            min-width: 28px;
+            text-align: right;
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>Image Restoration App</h1>
+        <p>Upload and restore your images. The model works best with images between 256x256 and 512x512 pixels.</p>
+
+        <div class="controls">
+            <div class="control-row">
+                <label for="iter-slider">Model passes:</label>
+                <input type="range" id="iter-slider" min="1" max="5" value="2"
+                       oninput="document.getElementById('iter-val').textContent = this.value">
+                <span class="val" id="iter-val">2</span>
+                <small style="color:#9ca3af">more passes = stronger AI deblur</small>
+            </div>
+            <div class="control-row">
+                <label for="sharp-slider">Deblur strength:</label>
+                <input type="range" id="sharp-slider" min="0" max="3" step="0.5" value="1.5"
+                       oninput="document.getElementById('sharp-val').textContent = this.value">
+                <span class="val" id="sharp-val">1.5</span>
+                <small style="color:#9ca3af">uses Wiener filter (not contrast boost)</small>
+            </div>
+        </div>
+
+        <div class="image-sections">
+            <div class="image-box">
+                <div class="section-title">Original Image</div>
+                <div class="image-preview">
+                    <img id="original-image"
+                         src="https://placehold.co/512x512/e0e7ff/667eea?text=Original"
+                         style="width:100%;max-width:512px;min-width:256px;height:auto;"
+                         alt="Original Image">
+                </div>
+                <label for="upload-input" class="upload-btn">Upload Image</label>
+                <input type="file" id="upload-input" class="hidden" accept="image/*">
+            </div>
+
+            <div class="image-box">
+                <div class="section-title">Restored Image</div>
+                <div class="image-preview">
+                    <img id="restored-image"
+                         src="https://placehold.co/512x512/e0e7ff/667eea?text=Restored"
+                         style="width:100%;max-width:512px;min-width:256px;height:auto;"
+                         alt="Restored Image">
+                </div>
+                <div class="actions">
+                    <a id="download-btn" href="#" download="restored-image.png">Download</a>
+                    <a id="view-btn" href="#" target="_blank">View Full Size</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const uploadInput     = document.getElementById('upload-input');
+        const originalPreview = document.getElementById('original-image');
+        const restoredPreview = document.getElementById('restored-image');
+        const downloadBtn     = document.getElementById('download-btn');
+        const viewBtn         = document.getElementById('view-btn');
+        const actions         = document.querySelector('.actions');
+        const card            = document.querySelector('.card');
+        const iterSlider      = document.getElementById('iter-slider');
+        const sharpSlider     = document.getElementById('sharp-slider');
+
+        actions.style.display = 'none';
+
+        uploadInput.addEventListener('change', async (event) => {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = () => {
+                originalPreview.src = reader.result;
+                restoredPreview.src = 'https://placehold.co/512x512/e0e7ff/667eea?text=Processing...';
+                actions.style.display = 'none';
+            };
+            reader.readAsDataURL(file);
+
+            card.style.cursor = 'wait';
+            document.body.style.cursor = 'wait';
+
+            const formData = new FormData();
+            formData.append('image', file);
+            formData.append('iterations', iterSlider.value);
+            formData.append('sharpen', sharpSlider.value);
+
+            try {
+                const response = await fetch('http://127.0.0.1:5000/deblur', {
+                    method: 'POST',
+                    body: formData,
+                });
+                if (response.ok) {
+                    const blob     = await response.blob();
+                    const imageUrl = URL.createObjectURL(blob);
+                    restoredPreview.src = imageUrl;
+                    downloadBtn.href    = imageUrl;
+                    viewBtn.href        = imageUrl;
+                    actions.style.display = 'flex';
+                } else {
+                    const error = await response.json();
+                    alert('Error: ' + (error.error || 'Image processing failed.'));
+                    restoredPreview.src = 'https://placehold.co/512x512/e0e7ff/667eea?text=Error';
+                }
+            } catch (err) {
+                alert('Could not connect to the backend. Please ensure the server is running.');
+                restoredPreview.src = 'https://placehold.co/512x512/e0e7ff/667eea?text=Error';
+            } finally {
+                card.style.cursor = 'default';
+                document.body.style.cursor = 'default';
+            }
+        });
+    </script>
+</body>
+</html>
